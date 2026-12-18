@@ -34,6 +34,32 @@ let dragStartX = 0;
 let dragStartY = 0;
 let hasDragged = false;
 
+function isPointerOnScrollbar(element, event) {
+  if (!element) {
+    return false;
+  }
+
+  const rect = element.getBoundingClientRect();
+  const withinVerticalBounds = event.clientY >= rect.top && event.clientY <= rect.bottom;
+  const withinHorizontalBounds = event.clientX >= rect.left && event.clientX <= rect.right;
+
+  if (!withinVerticalBounds || !withinHorizontalBounds) {
+    return false;
+  }
+
+  const verticalScrollbarWidth = element.offsetWidth - element.clientWidth;
+  if (verticalScrollbarWidth > 0 && event.clientX >= rect.right - verticalScrollbarWidth - 1) {
+    return true;
+  }
+
+  const horizontalScrollbarHeight = element.offsetHeight - element.clientHeight;
+  if (horizontalScrollbarHeight > 0 && event.clientY >= rect.bottom - horizontalScrollbarHeight - 1) {
+    return true;
+  }
+
+  return false;
+}
+
 if (widgetElement) {
   widgetElement.addEventListener("pointerdown", (event) => {
     // Only drag on primary (left) mouse button click (button === 0)
@@ -43,6 +69,11 @@ if (widgetElement) {
 
     // Do not drag if clicking on buttons, inputs, contenteditable elements
     if (event.target.closest("button, input, textarea, select, [contenteditable='true'], .quick-btn")) {
+      return;
+    }
+
+    // Do not hijack native scrollbar clicks/drags as window dragging
+    if (isPointerOnScrollbar(contentElement, event)) {
       return;
     }
 
@@ -191,7 +222,10 @@ function applyWidgetStyles() {
 
   // Apply radius and font size
   widgetElement.style.borderRadius = `${radius}px`;
-  contentElement.style.borderRadius = `${radius}px`;
+  contentElement.style.borderRadius =
+    widgetData.type === "image" ? `${radius}px` : `0 0 ${radius}px ${radius}px`;
+  const trackBottomMargin = Math.max(6, Math.min(Math.round(radius * 0.6), 24));
+  widgetElement.style.setProperty("--scrollbar-track-margin-bottom", `${trackBottomMargin}px`);
   widgetElement.style.fontSize = `${fontSize}px`;
 
   const img = contentElement.querySelector(".widget-image");
@@ -219,6 +253,7 @@ function renderTaskWidget() {
     }
   }
 
+  const previousScrollTop = contentElement.scrollTop;
   contentElement.innerHTML = "";
 
   const blocks = Array.isArray(widgetData.content.blocks)
@@ -229,6 +264,8 @@ function renderTaskWidget() {
     const blockElement = createBlockDOM(block);
     contentElement.appendChild(blockElement);
   }
+
+  contentElement.scrollTop = previousScrollTop;
 }
 
 // --------------------------------------------------
@@ -684,6 +721,7 @@ contentElement.addEventListener("keydown", (event) => {
     const newTextEl = newBlockDOM.querySelector(".block-text");
     if (newTextEl) {
       newTextEl.focus();
+      newBlockDOM.scrollIntoView({ block: "nearest" });
     }
 
     saveCurrentContent();
