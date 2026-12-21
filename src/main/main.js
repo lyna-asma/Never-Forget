@@ -268,6 +268,25 @@ function setWidgetEditMode(widget, shouldEdit) {
 }
 
 // --------------------------------------------------
+// App icon helper
+// --------------------------------------------------
+
+const APP_ICON_PATH = path.join(__dirname, "../../assets/icon.png");
+
+function getAppIcon(size = null) {
+  if (!fs.existsSync(APP_ICON_PATH)) {
+    return nativeImage.createEmpty();
+  }
+
+  const image = nativeImage.createFromPath(APP_ICON_PATH);
+  if (size && !image.isEmpty()) {
+    return image.resize({ width: size, height: size, quality: "best" });
+  }
+
+  return image;
+}
+
+// --------------------------------------------------
 // Create widget window
 // --------------------------------------------------
 
@@ -309,6 +328,7 @@ function createWidgetWindow(widgetData) {
 
     alwaysOnTop: widgetData.window.alwaysOnTop,
     skipTaskbar: true,
+    icon: getAppIcon(),
 
     webPreferences: {
       preload: path.join(__dirname, "../preload/preload.js"),
@@ -1140,6 +1160,7 @@ function createManagerWindow() {
     minHeight: 400,
 
     title: "Never-Forget — Manage Widgets & Notion",
+    icon: getAppIcon(),
 
     webPreferences: {
       preload: path.join(__dirname, "../preload/preload.js"),
@@ -1410,14 +1431,8 @@ ipcMain.handle("notion-disconnect-widget", (_event, widgetId) => {
 // --------------------------------------------------
 
 function createTrayIcon() {
-  const iconPath = path.join(__dirname, "../../assets/icon.png");
-
-  let iconImage;
-  if (fs.existsSync(iconPath)) {
-    iconImage = nativeImage.createFromPath(iconPath);
-  } else {
-    iconImage = nativeImage.createEmpty();
-  }
+  const traySize = process.platform === "darwin" ? 18 : 32;
+  const iconImage = getAppIcon(traySize);
 
   tray = new Tray(iconImage);
   tray.setToolTip("Never-Forget — Desktop Widgets");
@@ -1505,6 +1520,13 @@ app.whenReady().then(() => {
 
   for (const widgetData of widgets) {
     createWidgetWindow(widgetData);
+  }
+
+  if (process.platform === "darwin" && app.dock) {
+    const dockIcon = getAppIcon();
+    if (!dockIcon.isEmpty()) {
+      app.dock.setIcon(dockIcon);
+    }
   }
 
   createTrayIcon();
